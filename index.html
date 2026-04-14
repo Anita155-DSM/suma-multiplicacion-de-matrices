@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Matrices Full Stack</title>
+    <style>
+        body { font-family: sans-serif; background: #f4f4f9; padding: 20px; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .setup-section { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; }
+        .matrices-wrapper { display: flex; flex-wrap: wrap; gap: 40px; justify-content: center; }
+        table { border-collapse: collapse; margin-top: 10px; }
+        td { padding: 5px; }
+        input[type="number"] { width: 50px; padding: 8px; border: 1px solid #ccc; border-radius: 4px; text-align: center; }
+        .controls { margin-top: 30px; text-align: center; border-top: 1px solid #eee; padding-top: 20px; }
+        button { padding: 10px 20px; cursor: pointer; background: #007bff; color: white; border: none; border-radius: 4px; transition: 0.3s; }
+        button:hover { background: #0056b3; }
+        select { padding: 10px; border-radius: 4px; }
+        #resultado-container { margin-top: 30px; text-align: center; }
+        .res-matrix { background: #e9f7ef; display: inline-block; padding: 15px; border-radius: 8px; border: 2px solid #27ae60; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Operaciones con Matrices</h2>
+    
+    <div class="setup-section">
+        <label>Filas: <input type="number" id="rows" value="2" min="1"></label>
+        <label>Columnas: <input type="number" id="cols" value="2" min="1"></label>
+        <button id="btnDibujar">Dibujar Matrices</button>
+    </div>
+
+    <div class="matrices-wrapper">
+        <div id="m1-area">
+            <h3>Matriz A</h3>
+            <table id="tabla-m1"></table>
+        </div>
+        <div id="m2-area">
+            <h3>Matriz B</h3>
+            <table id="tabla-m2"></table>
+        </div>
+    </div>
+
+    <div class="controls">
+        <label>Calcular en:</label>
+        <select id="backend-select">
+            <option value="local">Local (Navegador)</option>
+            <option value="node">Servidor Node.js</option>
+            <option value="python">Servidor Python (Flask)</option>
+        </select>
+        
+        <button id="btnSumar" style="background: #28a745;">Sumar (+)</button>
+        <button id="btnMultiplicar" style="background: #fd7e14;">Multiplicar (×)</button>
+    </div>
+
+    <div id="resultado-container">
+        <h3>Resultado:</h3>
+        <div id="resultado-display">-- Esperando operación --</div>
+    </div>
+</div>
+
+<script type="module">
+    // --- LÓGICA DE INTERFAZ (UI) ---
+    const btnDibujar = document.getElementById('btnDibujar');
+    const containerM1 = document.getElementById('tabla-m1');
+    const containerM2 = document.getElementById('tabla-m2');
+
+    btnDibujar.addEventListener('click', () => {
+        const r = parseInt(document.getElementById('rows').value);
+        const c = parseInt(document.getElementById('cols').value);
+        
+        generarTabla(containerM1, r, c, 'a');
+        generarTabla(containerM2, r, c, 'b');
+    });
+
+    function generarTabla(tabla, r, c, prefijo) {
+        tabla.innerHTML = '';
+        for (let i = 0; i < r; i++) {
+            const tr = document.createElement('tr');
+            for (let j = 0; j < c; j++) {
+                const td = document.createElement('td');
+                td.innerHTML = `<input type="number" class="${prefijo}-input" value="0">`;
+                tr.appendChild(td);
+            }
+            tabla.appendChild(tr);
+        }
+    }
+
+    // --- CAPTURA Y VALIDACIÓN ---
+    function obtenerMatriz(clase) {
+        const rows = parseInt(document.getElementById('rows').value);
+        const cols = parseInt(document.getElementById('cols').value);
+        const inputs = document.querySelectorAll(`.${clase}-input`);
+        const matriz = [];
+        let index = 0;
+
+        for (let i = 0; i < rows; i++) {
+            const fila = [];
+            for (let j = 0; j < cols; j++) {
+                const val = parseFloat(inputs[index].value);
+                if (isNaN(val)) throw new Error("Datos no numéricos detectados");
+                fila.push(val);
+                index++;
+            }
+            matriz.push(fila);
+        }
+        return matriz;
+    }
+
+    function mostrarResultado(matriz) {
+        const display = document.getElementById('resultado-display');
+        let html = '<table class="res-matrix">';
+        matriz.forEach(fila => {
+            html += '<tr>';
+            fila.forEach(val => {
+                html += `<td><strong>${val}</strong></td>`;
+            });
+            html += '</tr>';
+        });
+        html += '</table>';
+        display.innerHTML = html;
+    }
+
+    // --- PROCESAMIENTO ---
+    async function procesar(operacion) {
+        try {
+            const m1 = obtenerMatriz('a');
+            const m2 = obtenerMatriz('b');
+            const backend = document.getElementById('backend-select').value;
+
+            if (backend === 'local') {
+                if (operacion === 'suma') {
+                    const res = m1.map((f, i) => f.map((v, j) => v + m2[i][j]));
+                    mostrarResultado(res);
+                } else {
+                    // Multiplicación simple (suponiendo cuadradas para este ejemplo rápido)
+                    const res = m1.map((f, i) => m2[0].map((_, j) => f.reduce((acc, _, k) => acc + m1[i][k] * m2[k][j], 0)));
+                    mostrarResultado(res);
+                }
+            } else {
+                const url = backend === 'node' ? 'http://127.0.0.1:3000/operacion' : 'http://127.0.0.1:5000/calcular';
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ m1, m2, tipo: operacion })
+                });
+                if (!response.ok) {
+                    throw new Error(`Error HTTP ${response.status} en ${url}`);
+                }
+                const data = await response.json();
+                mostrarResultado(data.resultado);
+            }
+        } catch (err) {
+            if (err.message === 'Failed to fetch') {
+                alert('No se pudo conectar al backend seleccionado. Verifica que el servidor este encendido y en el puerto correcto.');
+            } else {
+                alert("Error: " + err.message);
+            }
+        }
+    }
+
+    document.getElementById('btnSumar').addEventListener('click', () => procesar('suma'));
+    document.getElementById('btnMultiplicar').addEventListener('click', () => procesar('multiplicar'));
+
+    // Inicializar tablas al cargar
+    btnDibujar.click();
+</script>
+
+</body>
+</html>
